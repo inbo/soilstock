@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using these metadata.
+title: "soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty"
+authors:
+- given-names: Heleen
+  family-names: Deroo
+  affiliation: Research Institute for Nature and Forest (INBO)
+  orcid: 0000-0003-4487-0262
+- given-names: Bruno
+  family-names: De Vos
+  affiliation: Research Institute for Nature and Forest (INBO)
+  orcid: 0000-0001-9523-3453
+keywords:
+- soil organic carbon
+- soil element stocks
+- forest soil
+- uncertainty
+- Monte Carlo
+- mass-preserving spline
+- equivalent soil mass
+contact:
+- given-names: Heleen
+  family-names: Deroo
+  affiliation: Research Institute for Nature and Forest (INBO)
+  orcid: 0000-0003-4487-0262
+doi: ~
+license: GPL-3.0-only
+repository-code: https://github.com/inbo/soilstock/
+type: software
+abstract: "Calculates stocks of soil organic carbon and other elements (e.g. nitrogen,
+  phosphorus, sulphur, exchangeable cations, heavy metals) in soil profiles for any
+  depth range, with their depth-resolved uncertainty. Handles forest floor and mineral
+  soil layers, coarse fragments, sloping terrain, detection limits, gap filling of
+  incomplete subsoil data and equivalent soil mass, and propagates uncertainty with
+  Monte Carlo simulation."
+identifiers:
+- type: url
+  value: https://inbo.github.io/soilstock
+version: 0.0.0

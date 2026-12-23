@@ -1,0 +1,29 @@
+Package: soilstock
+Title: Calculate Soil Element Stocks with Depth-Resolved Uncertainty
+Version: 0.0.0
+Authors@R: c(
+    person("Heleen", "Deroo", , "heleen.deroo@inbo.be", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0003-4487-0262", affiliation = "Research Institute for Nature and Forest (INBO)")),
+    person("Bruno", "De Vos", , "bruno.devos@inbo.be", role = "aut",
+           comment = c(ORCID = "0000-0001-9523-3453", affiliation = "Research Institute for Nature and Forest (INBO)")),
+    person("Research Institute for Nature and Forest (INBO)", , , "info@inbo.be", role = c("cph", "fnd", "pbl"),
+           comment = c(ROR = "00j54wy13"))
+  )
+Description: Calculates stocks of soil organic carbon and other elements
+    (e.g. nitrogen, phosphorus, sulphur, exchangeable cations, heavy
+    metals) in soil profiles for any depth range, with their
+    depth-resolved uncertainty. Handles forest floor and mineral soil
+    layers, coarse fragments, sloping terrain, detection limits, gap
+    filling of incomplete subsoil data and equivalent soil mass, and
+    propagates uncertainty with Monte Carlo simulation.
+License: GPL-3
+URL: https://inbo.github.io/soilstock, https://github.com/inbo/soilstock
+BugReports: https://github.com/inbo/soilstock/issues
+Config/citeme/communities: inbo
+Config/citeme/keywords: soil organic carbon; soil element stocks; forest
+    soil; uncertainty; Monte Carlo; mass-preserving spline; equivalent
+    soil mass
+Config/roxygen2/version: 8.1.2
+Encoding: UTF-8
+Language: en-GB
+Roxygen: list(markdown = TRUE)

@@ -1,0 +1,48 @@
+{
+  "access_right": "open",
+  "communities": [
+    {
+      "identifier": "inbo"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Deroo, Heleen",
+      "affiliation": "Research Institute for Nature and Forest (INBO)",
+      "orcid": "0000-0003-4487-0262",
+      "type": "ContactPerson"
+    },
+    {
+      "name": "Research Institute for Nature and Forest (INBO)",
+      "type": "RightsHolder"
+    }
+  ],
+  "creators": [
+    {
+      "name": "Deroo, Heleen",
+      "affiliation": "Research Institute for Nature and Forest (INBO)",
+      "orcid": "0000-0003-4487-0262"
+    },
+    {
+      "name": "De Vos, Bruno",
+      "affiliation": "Research Institute for Nature and Forest (INBO)",
+      "orcid": "0000-0001-9523-3453"
+    }
+  ],
+  "description": "<p>Calculates stocks of soil organic carbon and other elements (e.g. nitrogen, phosphorus, sulphur, exchangeable cations, heavy metals) in soil profiles for any depth range, with their depth-resolved uncertainty. Handles forest floor and mineral soil layers, coarse fragments, sloping terrain, detection limits, gap filling of incomplete subsoil data and equivalent soil mass, and propagates uncertainty with Monte Carlo simulation.<\/p>",
+  "keywords": [
+    "soil organic carbon",
+    "soil element stocks",
+    "forest soil",
+    "uncertainty",
+    "Monte Carlo",
+    "mass-preserving spline",
+    "equivalent soil mass"
+  ],
+  "language": "eng",
+  "license": "gpl-3.0-only",
+  "publisher": "Research Institute for Nature and Forest (INBO)",
+  "title": "soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty",
+  "upload_type": "software",
+  "version": "0.0.0"
+}
