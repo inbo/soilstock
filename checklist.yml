@@ -1,18 +1,15 @@
 description: Configuration file for checklist::check_pkg()
 package: yes
 allowed:
-  warnings:
-  - motivation: Yet to add the R code
-    value: |-
-      checking for unstated dependencies in examples ... WARNING
-      no parsed files found
+  warnings: []
   notes:
-  - motivation: It is an actual new submission
+  - motivation: pkgdown website is published after the first release
     value: "checking CRAN incoming feasibility ... NOTE\nMaintainer: 'Heleen Deroo
       <heleen.deroo@inbo.be>'\n\nNew submission\n\nFound the following (possibly)
       invalid URLs:\n  URL: https://inbo.github.io/soilstock\n    From: DESCRIPTION\n
-      \         inst/CITATION\n    Status: 404\n    Message: Not Found\n\nFound the
-      following (possibly) invalid ROR IDs:\n  ID: 00j54wy13\t(from: DESCRIPTION)"
+      \         man/soilstock-package.Rd\n          inst/CITATION\n    Status: 404\n
+      \   Message: Not Found\n\nFound the following (possibly) invalid ROR IDs:\n
+      \ ID: 00j54wy13\t(from: DESCRIPTION)"
 required:
 - CITATION
 - DESCRIPTION
