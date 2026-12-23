@@ -36,4 +36,4 @@ abstract: "Calculates stocks of soil organic carbon and other elements (e.g. nit
 identifiers:
 - type: url
   value: https://inbo.github.io/soilstock
-version: 0.0.0
+version: 0.1.0

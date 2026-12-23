@@ -1,6 +1,6 @@
 Package: soilstock
 Title: Calculate Soil Element Stocks with Depth-Resolved Uncertainty
-Version: 0.0.0
+Version: 0.1.0
 Authors@R: c(
     person("Heleen", "Deroo", , "heleen.deroo@inbo.be", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0003-4487-0262", affiliation = "Research Institute for Nature and Forest (INBO)")),
@@ -19,11 +19,38 @@ Description: Calculates stocks of soil organic carbon and other elements
 License: GPL-3
 URL: https://inbo.github.io/soilstock, https://github.com/inbo/soilstock
 BugReports: https://github.com/inbo/soilstock/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    dplyr,
+    furrr,
+    ggplot2,
+    ggtext,
+    magrittr,
+    mc2d,
+    mpspline2,
+    purrr (>= 1.0.0),
+    rlang (>= 1.2.0),
+    stats,
+    stringr,
+    tibble,
+    tidyselect,
+    utils,
+    withr
+Suggests:
+    future,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder:
+    knitr
 Config/citeme/communities: inbo
 Config/citeme/keywords: soil organic carbon; soil element stocks; forest
     soil; uncertainty; Monte Carlo; mass-preserving spline; equivalent
     soil mass
 Config/roxygen2/version: 8.1.2
+Config/testthat/edition: 3
 Encoding: UTF-8
 Language: en-GB
+LazyData: true
 Roxygen: list(markdown = TRUE)
