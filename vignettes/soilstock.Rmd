@@ -1,0 +1,548 @@
+---
+title: "Soil element stocks with soilstock"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Soil element stocks with soilstock}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup, message = FALSE}
+library(soilstock)
+library(dplyr)
+library(tibble)
+```
+
+This vignette shows two workflows:
+
+1. organic carbon stocks of forest soils, with gap-filling of the subsoil and
+   Monte Carlo uncertainty;
+2. equivalent soil mass (ESM) stocks of cropland soils.
+
+Output files are written to a temporary folder. In your own analysis, use a
+project folder instead.
+
+```{r}
+out_dir <- file.path(tempdir(), "soilstock_vignette")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+
+# Forest soils
+
+## Example data
+
+`soil_example` contains 19 profiles at 11 forest plots, with forest floor,
+mineral and peat layers. It has two deliberate problems, which we will
+encounter below (see `?soil_example`).
+
+```{r}
+soil_example
+```
+
+
+## Input specifications
+
+Every input variable is described with `param_spec()`: its column, unit, the
+meaning of its uncertainty range and the distribution used to propagate
+that uncertainty.
+
+```{r}
+parameter <- "c_organic_total"
+stock_unit <- "Mg ha-1"
+
+conc <- param_spec("concentration",
+                   value_col = parameter,
+                   distribution = "normal",
+                   divisor = qnorm(0.975), # min/max represent a 95 % CI
+                   sd_method = "conservative",
+                   loq = paste0(parameter, "_loq"))
+
+bulk_density <- param_spec("bulk_density",
+                           distribution = "split_pert")
+
+areal_mass <- param_spec("areal_mass",
+                         value_col = "organic_layer_weight",
+                         distribution = "split_pert")
+
+coarse_fragment_vol <- param_spec("coarse_fragment_vol",
+                                  distribution = "triangle")
+
+depth_stock <- param_spec("depth_stock",
+                          value_col = "depth_stock",
+                          min_col = NULL,
+                          max_col = NULL,
+                          distribution = "fixed")
+
+unit_convert_factor <-
+  build_unit_convert_factor(conc = conc,
+                            bulk_density = bulk_density,
+                            areal_mass = areal_mass,
+                            coarse_fragment_vol = coarse_fragment_vol,
+                            stock_unit = stock_unit)
+
+output_labels <- stock_labels(conc = conc,
+                              stock_unit = stock_unit)
+```
+
+
+## Data preparation
+
+### Slope corrections and stock depth
+
+Stocks are calculated down to 100 cm, measured orthogonally to the slope.
+Layer depths are vertical, so the stock depth is `100 / cos(slope)`, or the
+depth of bedrock if that is shallower (then no slope correction is needed).
+
+The areal mass of organic layers was measured per surface area on the slope.
+Dividing by `cos(slope)` expresses it per horizontally projected area, like
+all stocks in this package.
+
+We remove the OL layers: the carbon in litter is not considered part of the
+soil organic carbon.
+
+```{r}
+data_prep <- soil_example %>%
+  filter(!grepl("L", code_layer)) %>%
+  mutate(slope_cos = cos(slope * pi / 180),
+         depth_stock = ifelse(is.na(eff_soil_depth) | eff_soil_depth >= 100,
+                              round(100 / slope_cos),
+                              eff_soil_depth),
+         organic_layer_weight = organic_layer_weight / slope_cos,
+         organic_layer_weight_min = organic_layer_weight_min / slope_cos,
+         organic_layer_weight_max = organic_layer_weight_max / slope_cos) %>%
+  select(-slope_cos)
+```
+
+
+### Element density in the fine earth
+
+Gap-filling works on the element density in the fine earth (here in
+Mg C ha-1 cm-1): concentration x bulk density for mineral layers, or
+concentration x areal mass / thickness for peat layers.
+
+```{r}
+density_fine_earth <- function(conc, bulk_density, areal_mass, thickness) {
+  coalesce(
+           # Organic (peat)
+           conc * areal_mass * unit_convert_factor[["stock_layer"]] / thickness,
+           # Mineral
+           conc * bulk_density * unit_convert_factor[["density_per_cm"]])
+}
+
+data_prep <- data_prep %>%
+  mutate(density_fine_earth =
+           density_fine_earth(.data[[parameter]],
+                              bulk_density,
+                              organic_layer_weight,
+                              layer_thickness),
+         density_fine_earth_min =
+           density_fine_earth(.data[[paste0(parameter, "_min")]],
+                              bulk_density_min,
+                              organic_layer_weight_min,
+                              layer_thickness),
+         density_fine_earth_max =
+           density_fine_earth(.data[[paste0(parameter, "_max")]],
+                              bulk_density_max,
+                              organic_layer_weight_max,
+                              layer_thickness))
+```
+
+
+### Gap-filling the subsoil
+
+`gapfill_subsoil()` fills missing subsoil data below a depth threshold. Each
+call adds a sentence to `gapfill_flag`. Layers with a gap-filled
+`density_fine_earth` are then used as such by `calc_stocks()`.
+
+When an empty layer straddles the top of a gap, it is split in two.
+Columns with per-layer totals (`extensive_cols`, here the areal mass and the
+layer thickness) are then divided over both parts, so they are not counted
+twice.
+
+```{r, message = FALSE}
+density_cols <- c("density_fine_earth",
+                  "density_fine_earth_min",
+                  "density_fine_earth_max")
+
+coarse_fragment_cols <- c("coarse_fragment_vol",
+                          "coarse_fragment_vol_min",
+                          "coarse_fragment_vol_max")
+
+extensive_cols <- c("organic_layer_weight",
+                    "organic_layer_weight_min",
+                    "organic_layer_weight_max",
+                    "layer_thickness")
+
+data_clean <- data_prep %>%
+  # Density below 40 cm: borrowed from sibling profiles at the same plot
+  gapfill_subsoil(depth_threshold = 40,
+                  method = "borrow_plot",
+                  value_cols = density_cols,
+                  gap_threshold = 0.05,
+                  plot_id_col = "plot_id",
+                  extensive_cols = extensive_cols) %>%
+  # Density below 80 cm: a universal value (ICP Forests Level I)
+  gapfill_subsoil(depth_threshold = 80,
+                  method = "fixed_value",
+                  value_cols = density_cols,
+                  gap_threshold = 0.05,
+                  element = "C",
+                  plot_id_col = "plot_id",
+                  extensive_cols = extensive_cols) %>%
+  # Coarse fragments below 40 cm: borrowed from sibling profiles,
+  # then the lowest observation carried down
+  gapfill_subsoil(depth_threshold = 40,
+                  method = "borrow_plot",
+                  value_cols = coarse_fragment_cols,
+                  gap_threshold = 0.05,
+                  plot_id_col = "plot_id",
+                  extensive_cols = extensive_cols,
+                  add_flag = FALSE) %>%
+  gapfill_subsoil(depth_threshold = 40,
+                  method = "locf",
+                  value_cols = coarse_fragment_cols,
+                  gap_threshold = 0.05,
+                  plot_id_col = "plot_id",
+                  extensive_cols = extensive_cols,
+                  add_flag = FALSE)
+
+count(data_clean, gapfill_flag)
+```
+
+New rows only keep the required columns. `plot_survey_id` is constant per
+profile, so we add it back:
+
+```{r}
+data_clean <- data_clean %>%
+  select(-plot_survey_id) %>%
+  left_join(distinct(soil_example, profile_id, plot_survey_id),
+            by = "profile_id") %>%
+  relocate(plot_survey_id, .after = profile_id)
+```
+
+
+## Stocks
+
+### A first run: errors and warnings
+
+`calc_stocks()` processes every profile. We use 500 Monte Carlo iterations to
+keep this vignette fast; use 2000 or more for real analyses.
+
+This first run stops with an error: profile `k_2026` has no uncertainty
+range for bulk density, while `bulk_density` expects one. It also warns that
+some layers of `j_2026` lack coarse fragments and are left out.
+
+```{r, error = TRUE}
+stocks <- calc_stocks(data = data_clean,
+                      uncertainty_method = "monte_carlo",
+                      n_iter_mc = 500,
+                      seed = 100,
+                      on_missing_range = "abort",
+                      profile_id_col = "profile_id",
+                      plot_id_col = "plot_survey_id",
+                      slope_col = "slope",
+                      conc = conc,
+                      bulk_density = bulk_density,
+                      areal_mass = areal_mass,
+                      coarse_fragment_vol = coarse_fragment_vol,
+                      depth_stock = depth_stock,
+                      stock_unit = stock_unit,
+                      depth_compartments = "default_forest")
+```
+
+There are two ways out: set `bulk_density_min` and `bulk_density_max` of
+`k_2026` to its central value in the data, or treat every missing range as
+an exactly known value with `on_missing_range = "fixed"`. We use the
+second.
+
+
+### Stocks with uncertainty
+
+```{r}
+stocks <- calc_stocks(data = data_clean,
+                      uncertainty_method = "monte_carlo",
+                      n_iter_mc = 500,
+                      seed = 100,
+                      on_missing_range = "fixed",
+                      profile_id_col = "profile_id",
+                      plot_id_col = "plot_survey_id",
+                      slope_col = "slope",
+                      conc = conc,
+                      bulk_density = bulk_density,
+                      areal_mass = areal_mass,
+                      coarse_fragment_vol = coarse_fragment_vol,
+                      depth_stock = depth_stock,
+                      stock_unit = stock_unit,
+                      depth_compartments = "default_forest",
+                      graph = TRUE,
+                      graph_dir = out_dir)
+
+stocks %>%
+  select(profile_id, oc_stock, oc_stock_min, oc_stock_max,
+         oc_stock_forest_floor, oc_stock_below_ground)
+```
+
+Besides the warning for `j_2026`, a central estimate can sit slightly
+outside its Monte Carlo interval when an input (e.g. 0 vol% coarse
+fragments) lies at the edge of its distribution. The difference is small.
+
+With `graph = TRUE`, a depth-profile graph per profile is saved in the
+subfolder `splines_per_profile/` of `graph_dir`.
+
+
+### Large datasets: calculation in chunks
+
+`calc_stocks_chunked()` saves the result per chunk, so an interrupted run
+can resume. With the same `seed`, the result equals that of
+`calc_stocks()`. Here, the chunk with `k_2026` fails (missing range), while
+the other chunk is saved; fix the cause and run again to redo only the
+failed chunk.
+
+```{r, error = TRUE}
+stocks_chunked <-
+  calc_stocks_chunked(data = data_clean,
+                      chunk_col = "plot_survey_id",
+                      n_chunks = 2,
+                      out_dir = file.path(out_dir, "chunked"),
+                      name = paste0("soil_", conc$prefix, "_stocks"),
+                      seed = 100,
+                      resume = TRUE,
+                      # Further arguments of calc_stocks():
+                      uncertainty_method = "monte_carlo",
+                      n_iter_mc = 500,
+                      on_missing_range = "abort",
+                      profile_id_col = "profile_id",
+                      plot_id_col = "plot_survey_id",
+                      slope_col = "slope",
+                      conc = conc,
+                      bulk_density = bulk_density,
+                      areal_mass = areal_mass,
+                      coarse_fragment_vol = coarse_fragment_vol,
+                      depth_stock = depth_stock,
+                      stock_unit = stock_unit,
+                      depth_compartments = "default_forest")
+```
+
+
+### Parallel processing
+
+Set a parallel plan before the call; results are identical for any number
+of workers.
+
+```{r, eval = FALSE}
+future::plan(future::multisession, workers = 4)
+stocks <- calc_stocks(...)
+future::plan(future::sequential)
+```
+
+
+## Output
+
+### Stocks and attribute catalogue
+
+The list-columns (per-cm profiles) cannot go into a csv file.
+`create_attribute_catalogue()` describes every column; identifiers need a
+description in `dictionary`.
+
+```{r}
+stocks_to_save <- stocks %>%
+  select(where(~ !is.list(.)))
+
+write.table(stocks_to_save,
+            file = file.path(out_dir,
+                             paste0("soil_", conc$prefix, "_stocks.csv")),
+            row.names = FALSE,
+            na = "",
+            sep = ";",
+            dec = ".")
+
+dictionary <-
+  tribble(~column_name, ~unit, ~description,
+          "plot_survey_id", "-", "Unique identifier per plot x survey year.",
+          "profile_id", "-", paste0("Unique identifier per plot x survey year ",
+                                    "x profile (e.g. spatial repetition)."))
+
+catalogue <- create_attribute_catalogue(data = stocks_to_save,
+                                        conc = conc,
+                                        stock_unit = stock_unit,
+                                        depth_compartments = "default_forest",
+                                        coarse_fragment_vol =
+                                          coarse_fragment_vol,
+                                        dictionary = dictionary,
+                                        path =
+                                          file.path(out_dir,
+                                                    "attribute_catalogue.csv"),
+                                        strict = TRUE)
+
+head(catalogue, 4)
+```
+
+
+### Stocks per plot
+
+There are several profiles per plot and survey, so we summarise per
+`plot_survey_id`.
+
+```{r}
+plot_stocks <- summarise_stocks(stocks = stocks,
+                                by = "plot_survey_id",
+                                level = 0.95)
+
+plot_stocks %>%
+  select(plot_survey_id, n_profiles, oc_stock, oc_stock_min, oc_stock_max)
+```
+
+
+### Depth profiles per plot
+
+```{r, fig.width = 6, fig.height = 4}
+graphs <- graph_profiles_per_plot(stocks,
+                                  by = "plot_survey_id",
+                                  profile_id_col = "profile_id",
+                                  density_label = paste0(output_labels$label,
+                                                         " density"),
+                                  unit = output_labels$density_unit_md,
+                                  layout = "overlay",
+                                  colour_per_profile = TRUE)
+
+graphs[["b_2026"]]
+```
+
+Supply `dir` to save every graph as a png file.
+
+
+# Equivalent soil mass (cropland)
+
+ESM stocks compare profiles at the same fine earth mass instead of the same
+depth, so that differences in bulk density (e.g. after tillage) do not show
+up as differences in stocks.
+
+## Example data
+
+Two treatments with three profiles each, sampled at 0-10 and 10-30 cm. The
+last layer has an intentionally very low bulk density.
+
+```{r}
+data_esm <-
+  tribble(~profile_id, ~depth_top, ~depth_bottom, ~toc, ~bd,
+          "trtA_1", 0, 10, 1.11, 1.38,
+          "trtA_1", 10, 30, .97, 1.46,
+          "trtA_2", 0, 10, 1.21, 1.25,
+          "trtA_2", 10, 30, 1.13, 1.39,
+          "trtA_3", 0, 10, 1.16, 1.27,
+          "trtA_3", 10, 30, 1.05, 1.33,
+          "trtB_1", 0, 10, 1.12, 1.38,
+          "trtB_1", 10, 30, 1.05, 1.37,
+          "trtB_2", 0, 10, .99, 1.42,
+          "trtB_2", 10, 30, 1.01, 1.42,
+          "trtB_3", 0, 10, 1.02, 1.38,
+          "trtB_3", 10, 30, .99, 0.22) %>%
+  mutate(toc_min = toc * 0.88,
+         toc_max = toc * 1.12,
+         bd_min = bd * 0.90,
+         bd_max = bd * 1.10,
+         # All profiles are compared with each other
+         esm_group_id = "1")
+```
+
+## Depth compartment and inputs
+
+The compartment named `""` defines the rough target depth: the reference
+mass is the smallest fine earth mass down to this depth across the profiles
+of a group. Here, 30 cm (the depth of the observations); there is no forest
+floor.
+
+```{r}
+depth_compartments <-
+  tribble(~name, ~incl_forest_floor, ~depth_top, ~depth_bottom,
+          "",    FALSE,              0,          30)
+
+conc_esm <- param_spec("concentration",
+                       value_col = "toc",
+                       unit = "%",
+                       loq = 0.04)
+
+bulk_density_esm <- param_spec("bulk_density",
+                               value_col = "bd",
+                               distribution = "normal",
+                               unit = "g cm-3")
+```
+
+## First pass: fine earth mass per profile
+
+A run without uncertainty gives the per-cm fine earth mass of every profile.
+
+```{r}
+pass1 <- calc_stocks(data = data_esm,
+                     uncertainty_method = "none",
+                     profile_id_col = "profile_id",
+                     plot_id_col = "esm_group_id", # passed on to the output
+                     slope_col = 0,
+                     conc = conc_esm,
+                     bulk_density = bulk_density_esm,
+                     areal_mass = NULL, # no forest floor
+                     coarse_fragment_vol = 0, # no coarse fragments
+                     depth_stock = 100, # no bedrock in the upper 30 cm
+                     stock_unit = "Mg ha-1",
+                     depth_compartments = depth_compartments)
+```
+
+## Reference mass and ESM depth
+
+`esm_target_mass()` takes the smallest mass per group. It warns here: one
+profile has a much lower mass than the others. Such large differences are
+usually caused by coarse fragments or shallow bedrock rather than by bulk
+density, and ESM may then not be the right approach.
+
+```{r}
+target_masses <- esm_target_mass(stocks = pass1,
+                                 group_col = "esm_group_id",
+                                 min_rel_mass = 0.5,
+                                 on_zero_mass = "na")
+
+depths <- esm_stock_depth(stocks = pass1,
+                          targets = target_masses)
+depths
+```
+
+## Second pass: ESM stocks
+
+The ESM depth is passed as `depth_cap_col`, so the fitted profiles stay the
+same as in the first pass.
+
+```{r}
+data_esm <- data_esm %>%
+  left_join(depths, by = "profile_id")
+
+stocks_esm <- calc_stocks(data = data_esm,
+                          uncertainty_method = "monte_carlo",
+                          n_iter_mc = 500,
+                          seed = 100,
+                          profile_id_col = "profile_id",
+                          plot_id_col = "esm_group_id",
+                          slope_col = 0,
+                          depth_cap_col = "esm_depth_vert",
+                          conc = conc_esm,
+                          bulk_density = bulk_density_esm,
+                          areal_mass = NULL,
+                          coarse_fragment_vol = 0,
+                          depth_stock = 100,
+                          stock_unit = "Mg ha-1",
+                          depth_compartments = depth_compartments)
+
+stocks_esm %>%
+  select(profile_id, mass_fine_earth, mass_fine_earth_min,
+         mass_fine_earth_max, oc_stock, oc_stock_min, oc_stock_max)
+```
+
+The central `mass_fine_earth` is the same for every profile. Its
+`_min`/`_max` show how the mass above the (fixed) ESM depth varies with bulk
+density in the Monte Carlo draws.
