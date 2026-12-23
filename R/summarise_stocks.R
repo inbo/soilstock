@@ -56,7 +56,7 @@
 #'
 #' stocks <- calc_stocks(layers,
 #'                       uncertainty_method = "monte_carlo",
-#'                       n_iter_mc = 200,
+#'                       n_iter_mc = 50,
 #'                       seed = 1,
 #'                       conc = param_spec("concentration", value_col = "toc"),
 #'                       bulk_density = "bd",

@@ -210,7 +210,7 @@ and stops with an informative error when something is wrong.
   depth ranges (e.g. 0-100 cm) are perpendicular to the soil surface;
   the package converts them to vertical depths using the slope.
 - Stocks and other outputs are per unit of horizontal area (horizontally
-  projected, seen “from the sky”), for target depth ranges measured  
+  projected, seen “from the sky”), for target depth ranges measured
   perpendicular to the soil surface (e.g. 0-100 cm).
 - Input data already account for the slope: areal masses are per unit of
   horizontal area, and each profile’s stock depth is the target depth
