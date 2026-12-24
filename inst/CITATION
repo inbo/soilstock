@@ -2,12 +2,12 @@ citHeader("To cite `soilstock` in publications please use:")
 # begin citeme entry
 bibentry(
   bibtype = "Manual",
-  title = "soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty. Version 0.0.0",
+  title = "soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty. Version 0.1.0",
   author = c(person(given = "Heleen", family = "Deroo"), person(given = "Bruno", family = "De Vos")),
   year = 2026,
   url = "https://inbo.github.io/soilstock",
   abstract = "Calculates stocks of soil organic carbon and other elements (e.g. nitrogen, phosphorus, sulphur, exchangeable cations, heavy metals) in soil profiles for any depth range, with their depth-resolved uncertainty. Handles forest floor and mineral soil layers, coarse fragments, sloping terrain, detection limits, gap filling of incomplete subsoil data and equivalent soil mass, and propagates uncertainty with Monte Carlo simulation.",
-  textVersion = "Deroo, Heleen; De Vos, Bruno (2026) soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty. Version 0.0.0. https://inbo.github.io/soilstock",
+  textVersion = "Deroo, Heleen; De Vos, Bruno (2026) soilstock: Calculate Soil Element Stocks with Depth-Resolved Uncertainty. Version 0.1.0. https://inbo.github.io/soilstock",
   keywords = "soil organic carbon; soil element stocks; forest soil; uncertainty; Monte Carlo; mass-preserving spline; equivalent soil mass",
 )
 # end citeme entry

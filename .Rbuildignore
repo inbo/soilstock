@@ -16,3 +16,4 @@
 ^organisation.yml$
 ^pkgdown$
 ^README\.Rmd$
+^data-raw$

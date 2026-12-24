@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: "Check package with checklist"
         uses: inbo/actions/check_pkg@main
+        with:
+          inbo-branch: devel
   deploy-pages:
     name: deploy-gh-pages
     runs-on: ubuntu-24.04

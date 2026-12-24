@@ -76,6 +76,9 @@ remotes::install_git("https://github.com/inbo/soilstock")
 - Integrates over depth with mass-preserving splines, or with a step
   profile (i.e. with measured values kept constant across the layer’s
   depth range) where a spline is not appropriate.
+- Optionally calculates stocks on an equivalent soil mass (ESM) basis,
+  to compare profiles or surveys with different bulk densities on the
+  same fine earth mass rather than the same depth.
 - Helps with data preparation: fills subsoil gaps with explicit,
   documented rules (`gapfill_subsoil()`).
 - Propagates the uncertainty of all inputs, including bedrock depth,
@@ -156,9 +159,18 @@ stocks <- calc_stocks(
 
 
 stocks[, c("profile_id", "oc_stock", "oc_stock_min", "oc_stock_max")]
+#> # A tibble: 2 × 4
+#>   profile_id oc_stock oc_stock_min oc_stock_max
+#>   <chr>         <dbl>        <dbl>        <dbl>
+#> 1 p1             98.7         82.4         113.
+#> 2 p2            112.          94.4         126.
 
 summarise_stocks(stocks, by = "plot_id")[
   , c("plot_id", "n_profiles", "oc_stock", "oc_stock_min", "oc_stock_max")]
+#> # A tibble: 1 × 5
+#>   plot_id n_profiles oc_stock oc_stock_min oc_stock_max
+#>   <chr>        <int>    <dbl>        <dbl>        <dbl>
+#> 1 plot_1           2     105.         76.7         134.
 ```
 
 The vignette (`vignette("soilstock")`) runs the full workflow on the
@@ -175,9 +187,16 @@ chunks).
 3.  **Specify** each input and its uncertainty with `param_spec()`.
 4.  **Calculate** stocks with `calc_stocks()`, or with
     `calc_stocks_chunked()` for large datasets.
-5.  **Summarise** per plot with `summarise_stocks()`.
-6.  **Inspect** the depth profiles with `graph_profiles_per_plot()` and
-    describe the output columns with `create_attribute_catalogue()`.
+5.  **Optionally, use equivalent soil mass**: `esm_target_mass()` sets a
+    reference fine earth mass per group based on the first
+    `calc_stocks()` run, `esm_stock_depth()` finds the depth at which
+    each profile reaches it, and a second `calc_stocks()` run with
+    `depth_cap_col = "esm_depth_vert"` gives the ESM stocks (see the ESM
+    section of the vignette).
+6.  **Summarise** per plot with `summarise_stocks()`.
+7.  **Inspect** the depth profiles with `graph_profiles_per_plot()` (or
+    set `graph = TRUE` in `calc_stocks()`) and describe the output
+    columns with `create_attribute_catalogue()`.
 
 `calc_stocks()` checks the columns and layer depths before it starts,
 and stops with an informative error when something is wrong.
@@ -191,7 +210,7 @@ and stops with an informative error when something is wrong.
   depth ranges (e.g. 0-100 cm) are perpendicular to the soil surface;
   the package converts them to vertical depths using the slope.
 - Stocks and other outputs are per unit of horizontal area (horizontally
-  projected, seen “from the sky”), for target depth ranges measured  
+  projected, seen “from the sky”), for target depth ranges measured
   perpendicular to the soil surface (e.g. 0-100 cm).
 - Input data already account for the slope: areal masses are per unit of
   horizontal area, and each profile’s stock depth is the target depth
@@ -213,9 +232,10 @@ and stops with an informative error when something is wrong.
 `calc_stocks()` returns one row per profile with, for each variable, the
 central estimate and the bounds of the 95 % uncertainty interval
 (suffixes `_min` and `_max`). Stocks are named `<element>_stock` (total)
-and `<element>_stock_<compartment>`, e.g. `oc_stock_topsoil`.
-`create_attribute_catalogue()` lists every column with its unit and
-description.
+and `<element>_stock_<compartment>`, e.g. `oc_stock_topsoil`. With ESM,
+the column `depth_cap` gives the vertical depth (cm) at which the
+integration was capped for each profile. `create_attribute_catalogue()`
+lists every column with its unit and description.
 
 ## Large datasets
 

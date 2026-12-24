@@ -33,3 +33,4 @@ output
 renv/library
 !source/**/_extensions/**
 tests/testthat/_problems
+!data-raw/soil_example.rds
